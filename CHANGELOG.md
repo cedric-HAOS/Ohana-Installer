@@ -8,6 +8,10 @@ Le format s'inspire de **Keep a Changelog** et respecte le **Versioning Sémanti
 
 ## Non publié
 
+## [1.21.0] — 2026-12-13 — Assistant de redémarrage
+
+- Assistant de redémarrage : `ohana-system-reboot.service` (commande fixe `systemctl reboot`, précédée de 5 s pour laisser l'Agent répondre) et son unité de chemin `ohana-system-reboot.path` sont installés avec les assistants apt. Le contenu de la demande ne choisit rien ; c'est l'Agent qui n'écrit la demande que sur confirmation du propriétaire et si un redémarrage est requis.
+
 ## [1.20.0] — 2026-11-09 — `plugins/power-plug
 
 - `plugins/power-plug.yaml` (plugin « Prise connectée » de l'Agent, qui porte le jeton Home Assistant de la prise de Bubule) rejoint les configurations de plugin que l'Installer rend modifiables par l'Agent (groupe `ohana-agent`, mode 660) à l'installation, à la mise à jour et à la restauration. Le fichier lui-même est créé par la mise à jour depuis le modèle `power-plug.example.yaml` livré par l'Agent, jamais écrasé s'il existe.
