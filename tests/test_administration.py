@@ -356,6 +356,8 @@ def test_prepare_administration_installs_the_fixed_apt_helpers(tmp_path: Path, m
         "ohana-system-refresh.path",
         "ohana-system-upgrade.service",
         "ohana-system-upgrade.path",
+        "ohana-system-reboot.service",
+        "ohana-system-reboot.path",
     ]
     for action, command in (
         ("refresh", "ExecStart=/usr/bin/apt-get update"),
@@ -365,15 +367,22 @@ def test_prepare_administration_installs_the_fixed_apt_helpers(tmp_path: Path, m
             "-o Dpkg::Options::=--force-confold "
             "-o Dpkg::Options::=--force-confdef upgrade",
         ),
+        ("reboot", "ExecStart=/usr/bin/systemctl reboot"),
     ):
         path_unit = (systemd_directory / f"ohana-system-{action}.path").read_text(encoding="utf-8")
         assert f"PathChanged=/run/ohana-agent/system-{action}.request" in path_unit
         assert f"Unit=ohana-system-{action}.service" in path_unit
         service = (systemd_directory / f"ohana-system-{action}.service").read_text(encoding="utf-8")
         # One fixed command per root service: a request cannot choose another.
-        assert [line for line in service.splitlines() if line.startswith("Exec")] == [command]
+        assert [line for line in service.splitlines() if line.startswith("ExecStart=")] == [command]
+        assert [line for line in service.splitlines() if line.startswith("Exec")] == (
+            ["ExecStartPre=/usr/bin/sleep 5", command] if action == "reboot" else [command]
+        )
         assert "Type=oneshot" in service
         assert "Environment=DEBIAN_FRONTEND=noninteractive" in service
+    # The restart only waits briefly so the Agent can answer the owner's click.
+    reboot_service = (systemd_directory / "ohana-system-reboot.service").read_text(encoding="utf-8")
+    assert "ExecStartPre=/usr/bin/sleep 5" in reboot_service
     # Never removes packages and never reboots.
     upgrade = (systemd_directory / "ohana-system-upgrade.service").read_text(encoding="utf-8")
     assert "dist-upgrade" not in upgrade
@@ -412,7 +421,15 @@ def test_activate_administration_starts_the_apt_path_units(monkeypatch) -> None:
         )
     )
 
-    assert enabled == started == ["ohana-system-refresh.path", "ohana-system-upgrade.path"]
+    assert (
+        enabled
+        == started
+        == [
+            "ohana-system-refresh.path",
+            "ohana-system-upgrade.path",
+            "ohana-system-reboot.path",
+        ]
+    )
 
 
 def test_prepare_administration_secures_plugin_configurations(

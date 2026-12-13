@@ -79,6 +79,9 @@ SYSTEM_REFRESH_REQUEST_PATH = "/run/ohana-agent/system-refresh.request"
 SYSTEM_UPGRADE_SERVICE_NAME = "ohana-system-upgrade.service"
 SYSTEM_UPGRADE_PATH_NAME = "ohana-system-upgrade.path"
 SYSTEM_UPGRADE_REQUEST_PATH = "/run/ohana-agent/system-upgrade.request"
+SYSTEM_REBOOT_SERVICE_NAME = "ohana-system-reboot.service"
+SYSTEM_REBOOT_PATH_NAME = "ohana-system-reboot.path"
+SYSTEM_REBOOT_REQUEST_PATH = "/run/ohana-agent/system-reboot.request"
 NETWORK_ADMINISTRATION_MINIMUM_AGENT_VERSION = (1, 11, 0)
 DHCP_LEASE_PURGE_MINIMUM_AGENT_VERSION = (1, 11, 1)
 DISTRIBUTED_JOBS_TLS_MINIMUM_AGENT_VERSION = (1, 17, 0)
@@ -357,7 +360,11 @@ def activate_administration(
         *([DHCP_RELOAD_PATH_NAME] if preparation.dhcp_enabled else []),
         *([CHRONY_RESTART_PATH_NAME] if preparation.chrony_restart_enabled else []),
         *(
-            [SYSTEM_REFRESH_PATH_NAME, SYSTEM_UPGRADE_PATH_NAME]
+            [
+                SYSTEM_REFRESH_PATH_NAME,
+                SYSTEM_UPGRADE_PATH_NAME,
+                SYSTEM_REBOOT_PATH_NAME,
+            ]
             if preparation.system_update_enabled
             else []
         ),
@@ -1429,13 +1436,15 @@ def _install_chrony_restart_units(systemd_directory: Path) -> tuple[Path, ...]:
 def _install_system_update_units(
     systemd_directory: Path, apt_configuration_directory: Path
 ) -> tuple[Path, ...]:
-    """Installer les deux assistants apt demandés depuis Vision.
+    """Installer les assistants root demandés depuis Vision et Shizune.
 
     Chaque service root n'a qu'une commande fixe et sa propre unité de chemin :
     le contenu d'une demande ne peut ni choisir une action ni ajouter un
     argument. ``upgrade`` n'installe que les paquets déjà connus ou leurs
     nouvelles dépendances (``--with-new-pkgs``), ne supprime rien, garde les
     fichiers de configuration locaux et ne redémarre jamais la machine.
+    ``reboot`` ne redémarre la machine que sur la demande confirmée du
+    propriétaire ; l'Agent la refuse tant qu'aucun redémarrage n'est requis.
     """
     systemd_directory.mkdir(parents=True, exist_ok=True)
     apt_configuration_directory.mkdir(parents=True, exist_ok=True)
@@ -1462,6 +1471,14 @@ def _install_system_update_units(
             upgrade_command,
             3600,
         ),
+        (
+            SYSTEM_REBOOT_SERVICE_NAME,
+            SYSTEM_REBOOT_PATH_NAME,
+            SYSTEM_REBOOT_REQUEST_PATH,
+            "Restart the host after an authorized Ohana request",
+            "ExecStart=/usr/bin/systemctl reboot",
+            60,
+        ),
     )
     units: dict[Path, list[str]] = {}
     for service, path_unit, request, description, command, timeout in helpers:
@@ -1472,6 +1489,10 @@ def _install_system_update_units(
             "[Service]",
             "Type=oneshot",
             *environment,
+            *(
+                # Let the Agent answer the owner's click before the shutdown.
+                ["ExecStartPre=/usr/bin/sleep 5"] if service == SYSTEM_REBOOT_SERVICE_NAME else []
+            ),
             command,
             f"TimeoutStartSec={timeout}",
         ]
