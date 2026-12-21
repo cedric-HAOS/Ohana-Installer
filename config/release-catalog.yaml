@@ -2,17 +2,24 @@ schema_version: 1
 
 platform:
   name: Ohana
-  version: "1.0.168"
+  version: "1.0.169"
 
-default_platform_version: "1.0.168"
+default_platform_version: "1.0.169"
 
 releases:
+  - platform_version: "1.0.169"
+    release_tag: v1.0.169
+    agent_version: "1.63.0"
+    vision_version: "1.51.0"
+    shizune_version: "0.7.0"
+    status: recommended
+
   - platform_version: "1.0.168"
     release_tag: v1.0.168
     agent_version: "1.63.0"
     vision_version: "1.50.0"
     shizune_version: "0.7.0"
-    status: recommended
+    status: supported
 
   - platform_version: "1.0.167"
     release_tag: v1.0.167
