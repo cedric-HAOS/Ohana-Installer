@@ -249,6 +249,50 @@ seule fois avec la procédure manuelle de ce guide, car la version 1.0.0 ne conn
 pas encore ce mécanisme. À partir de la version 1.0.1, `ohana update` met également
 à jour l'Installer sans créer de seconde installation.
 
+## Accès à Vision
+
+Par défaut, Vision s'ouvre en HTTP sans mot de passe. Pour activer HTTPS et la
+connexion (Vision postérieure à la 1.51.0) :
+
+```bash
+sudo ohana vision-access
+```
+
+La commande demande un mot de passe de 12 caractères au moins, crée le certificat,
+redémarre Vision et la contrôle. Si Vision ne répond pas, l'accès précédent est
+remis. Le nom `vision.ohana.lan` et l'adresse `192.168.1.10` se changent avec
+`--name` et `--address`, à la première activation seulement.
+
+Il reste à faire, une fois :
+
+1. ajouter dans AdGuard la réécriture DNS `vision.ohana.lan` → `192.168.1.10`. En
+   attendant, `https://192.168.1.10:8443` fonctionne aussi ;
+2. installer l'autorité sur chaque appareil, depuis
+   `http://192.168.1.10:8000/ohana-vision-ca.crt`, en comparant son empreinte
+   SHA-256 à celle affichée par la commande. Windows : magasin « Autorités de
+   certification racines de confiance ». iPhone : installer le profil, puis activer
+   la confiance dans **Réglages → Général → Informations → Réglages des
+   certificats** ;
+3. ouvrir `https://vision.ohana.lan:8443/shizune/` sur l'iPhone, l'ajouter à
+   l'écran d'accueil et l'associer de nouveau.
+
+**Mot de passe perdu ou à changer :** relancer `sudo ohana vision-access`. Tous les
+appareils devront se reconnecter.
+
+**Certificat :** il dure 825 jours. `ohana update` le renouvelle dans ses 60 derniers
+jours et l'Agent prévient à 30 jours. L'autorité dure 10 ans. Elle ne peut signer que
+ce nom et cette adresse. Sa clé reste dans `/var/lib/ohana-installer/vision-ca` et
+n'est jamais sauvegardée.
+
+**Après une restauration d'INFRA-01 :** le certificat revient avec les
+configurations, mais pas le mot de passe : relancer `sudo ohana vision-access`. Quand
+ce certificat sera à refaire, une nouvelle autorité sera créée et devra être
+installée sur les appareils.
+
+**Changer le nom ou l'adresse :** retirer la section `security` de
+`/etc/ohana-vision/vision.yaml`, supprimer `/var/lib/ohana-installer/vision-ca`, puis
+relancer la commande. L'autorité est alors nouvelle elle aussi.
+
 ## Désinstallation
 
 ```bash

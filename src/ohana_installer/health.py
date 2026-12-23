@@ -8,6 +8,7 @@ active pendant les premières secondes d'un service qui va tomber.
 from __future__ import annotations
 
 import http.client
+import ssl
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -34,6 +35,7 @@ class HealthEndpoint:
     port: int
     paths: tuple[str, ...]
     headers: dict[str, str] = field(default_factory=dict, repr=False)
+    https_port: int | None = None
 
 
 type EndpointResolver = Callable[[str], HealthEndpoint | None]
@@ -52,10 +54,12 @@ def resolve_endpoint(
         server = _section(vision_configuration_path, "server")
         if server is None:
             return None
+        security = _section(vision_configuration_path, "security")
         return HealthEndpoint(
             host=_local_host(server.get("host")),
             port=int(server.get("port", 8000)),
             paths=("/ui/", "/api/runtime/vitals"),
+            https_port=int(security.get("https_port", 8443)) if security is not None else None,
         )
 
     if identifier == "agent":
@@ -111,20 +115,33 @@ def _failure(endpoint: HealthEndpoint) -> str | None:
     `--allow-downgrade`, peut ne pas connaître un de ces chemins.
     """
 
-    for path in endpoint.paths:
-        connection = http.client.HTTPConnection(
-            endpoint.host, endpoint.port, timeout=REQUEST_TIMEOUT_SECONDS
-        )
+    for port, path in (
+        *((endpoint.port, path) for path in endpoint.paths),
+        *((endpoint.https_port, path) for path in endpoint.paths if endpoint.https_port),
+    ):
+        connection = _connection(endpoint, port)
         try:
             connection.request("GET", path, headers=endpoint.headers)
             status = connection.getresponse().status
         except (OSError, http.client.HTTPException) as error:
-            return f"aucune réponse sur le port {endpoint.port} ({error or type(error).__name__})"
+            return f"aucune réponse sur le port {port} ({error or type(error).__name__})"
         finally:
             connection.close()
         if status >= 500:
             return f"HTTP {status} sur {path}"
     return None
+
+
+def _connection(endpoint: HealthEndpoint, port: int) -> http.client.HTTPConnection:
+    if port != endpoint.https_port:
+        return http.client.HTTPConnection(endpoint.host, port, timeout=REQUEST_TIMEOUT_SECONDS)
+    # Service local, aucun secret envoyé : on contrôle qu'il répond, pas son identité.
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    return http.client.HTTPSConnection(
+        endpoint.host, port, timeout=REQUEST_TIMEOUT_SECONDS, context=context
+    )
 
 
 def _section(path: Path, name: str) -> dict[str, Any] | None:

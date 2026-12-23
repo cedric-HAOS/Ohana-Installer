@@ -115,6 +115,7 @@ from ohana_installer.systemd import (
     stop_systemd_service,
 )
 from ohana_installer.version import __version__
+from ohana_installer.vision_access import renew_during_update
 
 UPDATE_ERROR = 3
 # Nouvelle version installée, mais un service déjà en panne avant elle l'est toujours.
@@ -800,6 +801,9 @@ def _switch_versions(
         agent_version=_component_version(plan.manifest, AGENT_IDENTIFIER)
     )
     display_administration(administration)
+    certificate_message = renew_during_update()
+    if certificate_message is not None:
+        print(certificate_message)
     return _restart_services(generated_services, administration)
 
 

@@ -15,6 +15,7 @@ from ohana_installer.commands import (
     uninstall,
     update,
     versions,
+    vision_access,
 )
 from ohana_installer.interactive import run as run_interactive
 from ohana_installer.version import __version__
@@ -40,7 +41,10 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(
         dest="command",
         title="commandes",
-        metavar=("{install,update,restore,uninstall,versions,network,capability,automatic-update}"),
+        metavar=(
+            "{install,update,restore,uninstall,versions,network,capability,"
+            "automatic-update,vision-access}"
+        ),
     )
 
     install.configure_parser(subparsers)
@@ -51,6 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     network.configure_parser(subparsers)
     capability.configure_parser(subparsers)
     automatic_update.configure_parser(subparsers)
+    vision_access.configure_parser(subparsers)
 
     return parser
 

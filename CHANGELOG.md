@@ -8,6 +8,8 @@ Le format s'inspire de **Keep a Changelog** et respecte le **Versioning Sémanti
 
 ## Non publié
 
+- Nouvelle commande `sudo ohana vision-access` : définit le mot de passe de Vision, crée son certificat avec une autorité locale dédiée, active HTTPS et revient à l'accès précédent si Vision ne répond pas. Relancée, elle ne change que le mot de passe. `ohana update` n'active rien de lui-même.
+- `ohana update` renouvelle le certificat de Vision quand il lui reste moins de 60 jours, sans changer l'autorité installée sur les appareils. Le contrôle après redémarrage vérifie aussi l'écoute HTTPS.
 - `ohana update` revient seul aux versions précédentes quand la mise à jour échoue. L'installation en place est renommée en `<chemin>.previous` pendant l'opération, puis supprimée si tout fonctionne, ou remise avec ses configurations YAML et ses unités systemd. Une base (Vision, file d'envoi d'Agent) n'est remise que si la nouvelle version a changé son schéma ; sinon les dernières données sont gardées.
 - Après le redémarrage, les services doivent répondre en HTTP sous 120 s, sans erreur 500. `systemctl is-active` seul laissait passer un service actif qui répondait 500 à tout (4 décembre). Un service déjà en panne avant la mise à jour ne provoque pas de retour arrière : la nouvelle version, peut-être son correctif, est gardée et la commande rend le code 4, que `ohana restore` accepte.
 - Les dépendances Python sont téléchargées avant l'arrêt des services : une panne de réseau n'interrompt plus rien.
