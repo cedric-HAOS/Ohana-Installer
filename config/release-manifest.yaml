@@ -2,7 +2,7 @@ schema_version: 1
 
 platform:
   name: Ohana
-  version: "1.0.170"
+  version: "1.0.171"
 
 runtime:
   python:
@@ -81,12 +81,12 @@ components:
   agent:
     name: Ohana-Agent
     repository: cedric-HAOS/Ohana-Agent
-    version: "1.64.0"
-    release_tag: v1.64.0
+    version: "1.64.1"
+    release_tag: v1.64.1
 
     package:
       type: wheel
-      filename: ohana_agent-1.64.0-py3-none-any.whl
+      filename: ohana_agent-1.64.1-py3-none-any.whl
 
     configuration:
       directory: /etc/ohana-agent
@@ -198,12 +198,12 @@ components:
   shizune:
     name: Ohana-Shizune
     repository: cedric-HAOS/Ohana-Shizune
-    version: "0.7.1"
-    release_tag: v0.7.1
+    version: "0.7.2"
+    release_tag: v0.7.2
 
     package:
       type: static
-      filename: shizune-pwa-0.7.1.tar.gz
+      filename: shizune-pwa-0.7.2.tar.gz
 
     static:
       directory: /var/www/shizune

@@ -424,7 +424,7 @@ def test_repository_manifest_is_valid() -> None:
     manifest = load_manifest(manifest_path)
 
     assert manifest.platform_name == "Ohana"
-    assert manifest.platform_version == "1.0.170"
+    assert manifest.platform_version == "1.0.171"
     assert manifest.runtime.minimum_python_version == "3.13"
     assert any(pin.startswith("fastapi==") for pin in manifest.runtime.python_constraints)
     assert {component.identifier for component in manifest.components} == {
@@ -448,9 +448,9 @@ def test_repository_manifest_is_valid() -> None:
         component for component in manifest.components if component.identifier == "vision"
     )
 
-    assert agent.version == "1.64.0"
-    assert agent.release_tag == "v1.64.0"
-    assert agent.package.filename == ("ohana_agent-1.64.0-py3-none-any.whl")
+    assert agent.version == "1.64.1"
+    assert agent.release_tag == "v1.64.1"
+    assert agent.package.filename == ("ohana_agent-1.64.1-py3-none-any.whl")
     assert agent.configuration is not None
     assert agent.service is not None
     assert agent.service.user == "ohana-agent"
@@ -517,9 +517,9 @@ def test_repository_manifest_is_valid() -> None:
     shizune = next(
         component for component in manifest.components if component.identifier == "shizune"
     )
-    assert shizune.version == "0.7.1"
+    assert shizune.version == "0.7.2"
     assert shizune.package.type == "static"
-    assert shizune.package.filename == "shizune-pwa-0.7.1.tar.gz"
+    assert shizune.package.filename == "shizune-pwa-0.7.2.tar.gz"
     assert shizune.static is not None
     assert shizune.static.directory == Path("/var/www/shizune")
 
