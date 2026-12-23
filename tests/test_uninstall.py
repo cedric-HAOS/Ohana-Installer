@@ -36,14 +36,25 @@ def isolate_system_paths(monkeypatch, tmp_path: Path) -> None:
         "ohana_installer.commands.uninstall.SYSTEMD_SYSTEM_DIRECTORY",
         tmp_path / "systemd",
     )
+    monkeypatch.setattr("ohana_installer.commands.uninstall.leftover_paths", lambda: ())
+    monkeypatch.setattr(
+        "ohana_installer.commands.uninstall.ROLLBACK_DIRECTORY",
+        tmp_path / "rollback",
+    )
 
 
 def test_uninstall_removes_services_and_components(
     monkeypatch,
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     operations: list[str] = []
+    leftover = tmp_path / "ohana-agent.previous"
 
+    monkeypatch.setattr(
+        "ohana_installer.commands.uninstall.leftover_paths",
+        lambda: (leftover,),
+    )
     monkeypatch.setattr(
         "ohana_installer.commands.uninstall._service_is_installed",
         lambda service_name: True,
@@ -87,6 +98,7 @@ def test_uninstall_removes_services_and_components(
         f"path:{AGENT_INSTALLATION_PATH}",
         f"path:{VISION_INSTALLATION_PATH}",
         f"path:{SHIZUNE_INSTALLATION_PATH}",
+        f"path:{leftover}",
     ]
 
     output = capsys.readouterr().out

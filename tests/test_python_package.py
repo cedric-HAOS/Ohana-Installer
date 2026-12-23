@@ -10,6 +10,7 @@ import pytest
 from ohana_installer.python_package import (
     PackageInstallationError,
     create_virtual_environment,
+    download_dependencies,
     get_environment_executable,
     inspect_installed_component,
     install_wheel,
@@ -416,3 +417,28 @@ def test_inspect_installed_component_rejects_ambiguous_version_output(
             command_name="ohana-agent",
             component_name="Ohana-Agent",
         )
+
+
+def test_dependencies_are_collected_then_installed_offline(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    wheel_path = tmp_path / "ohana_agent.whl"
+    wheel_path.write_bytes(b"wheel")
+    pip_path = get_environment_executable(tmp_path / "venv", "pip")
+    pip_path.parent.mkdir(parents=True)
+    pip_path.write_text("", encoding="utf-8")
+    commands: list[list[str]] = []
+    monkeypatch.setattr(
+        "ohana_installer.python_package._run_command",
+        lambda command, **_options: commands.append(command),
+    )
+
+    dependencies = download_dependencies(
+        wheel_path, tmp_path / "dependencies", python_executable="python"
+    )
+    install_wheel(wheel_path, tmp_path / "venv", dependencies_path=dependencies)
+
+    assert commands[0][:4] == ["python", "-m", "pip", "wheel"]
+    assert commands[0][-3:] == ["--wheel-dir", str(dependencies), str(wheel_path)]
+    assert commands[1][-4:] == ["--no-index", "--find-links", str(dependencies), str(wheel_path)]

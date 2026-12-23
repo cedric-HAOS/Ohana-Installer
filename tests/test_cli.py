@@ -631,6 +631,8 @@ def test_install_agent_creates_environment_and_installs_wheel(
     def fake_install_wheel(
         package_path: Path,
         environment_path: Path,
+        *,
+        dependencies_path: Path | None,
     ) -> None:
         nonlocal installed_wheel
         installed_wheel = package_path
@@ -859,6 +861,8 @@ def test_install_vision_creates_environment_and_installs_wheel(
     def fake_install_wheel(
         package_path: Path,
         environment_path: Path,
+        *,
+        dependencies_path: Path | None,
     ) -> None:
         nonlocal installed_wheel
         installed_wheel = package_path

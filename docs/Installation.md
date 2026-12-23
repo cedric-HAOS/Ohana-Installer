@@ -227,6 +227,17 @@ vérifie les services. Les configurations locales existantes ne sont pas écras�
 Les rétrogradations restent refusées par défaut. Une composition historique
 explicitement choisie peut être appliquée avec `--allow-downgrade`.
 
+Si un paquet ne s'installe pas, ou si un service ne démarre pas ou ne répond pas,
+la commande remet seule les versions précédentes en service et rend le code 3. Le
+code 4 signale qu'un service déjà en panne avant la mise à jour l'est toujours ; la
+nouvelle version est alors conservée.
+
+Après une coupure de courant pendant une mise à jour, relancer `sudo ohana update` :
+les versions précédentes sont remises avant toute autre action. Si le retour arrière
+lui-même échoue, elles restent dans `/opt/ohana-agent.previous`,
+`/opt/ohana-vision.previous` ou `/var/www/shizune.previous`. Ne pas les supprimer :
+corriger la cause affichée (disque plein par exemple), puis relancer la commande.
+
 L'option `--yes` est disponible pour une automatisation volontaire :
 
 ```bash

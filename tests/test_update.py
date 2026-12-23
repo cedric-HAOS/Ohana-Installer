@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 
@@ -26,6 +27,7 @@ from ohana_installer.manifest import (
     RuntimeManifest,
 )
 from ohana_installer.python_package import InstalledPythonComponent
+from ohana_installer.rollback import PreviousVersions
 from ohana_installer.system_account import SystemAccount
 from ohana_installer.systemd import (
     GeneratedSystemdService,
@@ -55,6 +57,30 @@ def _skip_installer_self_update(
         "_prepare_installer_update",
         lambda temporary_path, *, assume_yes: "current",
     )
+
+
+@pytest.fixture(autouse=True)
+def _isolate_from_the_host(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Ne toucher ni au verrou, ni aux services, ni aux installations de la machine."""
+    monkeypatch.setattr(update_command, "exclusive_update", nullcontext)
+    monkeypatch.setattr(
+        update_command,
+        "PreviousVersions",
+        lambda: PreviousVersions(
+            components=(),
+            directory=tmp_path / "rollback",
+            configuration_directories=(),
+            system_directory=tmp_path / "systemd",
+        ),
+    )
+    monkeypatch.setattr(update_command, "download_dependencies", lambda _wheel, path: path)
+    monkeypatch.setattr(update_command, "wait_until_healthy", lambda _identifiers, **_options: {})
+    for name in ("stop_systemd_service", "start_systemd_service"):
+        monkeypatch.setattr(update_command, name, lambda _service_name: None)
+    monkeypatch.setattr(update_command, "reload_systemd_daemon", lambda: None)
 
 
 @pytest.fixture(autouse=True)

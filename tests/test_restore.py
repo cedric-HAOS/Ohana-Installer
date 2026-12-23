@@ -8,6 +8,7 @@ import json
 import sqlite3
 import subprocess
 import tarfile
+from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -507,6 +508,24 @@ def test_install_platform_uses_saved_component_pair_for_fresh_machine(
             "--defer-age-identity",
         )
     ]
+
+
+@pytest.mark.parametrize(("returncode", "accepted"), [(0, True), (4, True), (3, False)])
+def test_restore_continues_when_a_service_was_already_failing(
+    tmp_path: Path, returncode: int, accepted: bool
+) -> None:
+    """Les données restaurées ensuite sont peut-être ce qui répare le service."""
+    expected = nullcontext() if accepted else pytest.raises(RestoreError)
+
+    with expected:
+        install_platform(
+            parse_restore_manifest(_manifest()),
+            command_runner=lambda command, **_options: subprocess.CompletedProcess(
+                command, returncode
+            ),
+            agent_environment=tmp_path,
+            vision_environment=tmp_path,
+        )
 
 
 def test_configuration_restore_rolls_back_on_validation_failure(tmp_path: Path) -> None:

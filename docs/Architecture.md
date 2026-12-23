@@ -209,6 +209,28 @@ packages Python doivent être remplacés. Les configurations et les unités syst
 sont toujours réconciliées avec le manifeste courant sans écraser les fichiers
 locaux existants.
 
+Une mise à jour qui échoue remet les versions précédentes en service :
+
+1. les wheels et toutes leurs dépendances sont téléchargés, services en marche ;
+2. les services sont arrêtés et chaque installation remplacée est renommée en
+   `<chemin>.previous`. Un environnement Python contient son chemin absolu : le
+   nouveau est donc construit au chemin définitif ;
+3. les services redémarrés doivent être actifs et répondre en HTTP sous 120 s, avec
+   un code inférieur à 500 ;
+4. au moindre échec depuis l'arrêt, les répertoires `.previous`, les configurations
+   YAML et les unités `ohana-*` sont remis, puis les services redémarrés et vérifiés.
+   Sinon les répertoires `.previous` sont supprimés.
+
+`.previous` signifie toujours qu'une mise à jour n'est pas terminée : la commande
+suivante remet d'abord ces versions. Les bases dont le schéma est vérifié au
+démarrage sont copiées sous `/var/lib/ohana-installer/rollback` et remises seulement
+si leur `user_version` a changé ; les observations reçues entre-temps sont alors
+perdues. Un service qui ne répondait déjà pas avant la mise à jour ne provoque pas
+de retour arrière.
+
+Ne sont pas remis : la version d'Installer, les jetons, la session iCloud, rclone et
+les paquets du profil système.
+
 Les unités Agent et Vision utilisent `StateDirectory` pour créer leurs espaces
 persistants respectifs sous `/var/lib`. L'outbox d'Agent et la base SQLite de
 Vision survivent ainsi aux redémarrages et aux mises à jour de paquets.

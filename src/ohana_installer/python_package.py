@@ -107,10 +107,48 @@ def create_virtual_environment(
     return target_path
 
 
+def download_dependencies(
+    wheel_path: Path | str,
+    directory: Path | str,
+    *,
+    python_executable: Path | str = sys.executable,
+    timeout: float = DEFAULT_COMMAND_TIMEOUT,
+) -> Path:
+    """Réunir un wheel et toutes ses dépendances avant d'arrêter un service.
+
+    Une panne de réseau ou une dépendance introuvable est ainsi découverte pendant
+    que l'ancienne version fonctionne encore.
+    """
+
+    package_path = Path(wheel_path)
+    target_directory = Path(directory)
+
+    if not package_path.is_file():
+        raise PackageInstallationError(f"Le wheel est introuvable : {package_path}.")
+
+    _run_command(
+        [
+            str(python_executable),
+            "-m",
+            "pip",
+            "wheel",
+            "--disable-pip-version-check",
+            "--wheel-dir",
+            str(target_directory),
+            str(package_path),
+        ],
+        timeout=timeout,
+        error_message=f"Impossible de télécharger les dépendances de {package_path.name}",
+    )
+
+    return target_directory
+
+
 def install_wheel(
     wheel_path: Path | str,
     environment_path: Path | str,
     *,
+    dependencies_path: Path | str | None = None,
     timeout: float = DEFAULT_COMMAND_TIMEOUT,
 ) -> None:
     """Installer un wheel dans un environnement virtuel."""
@@ -129,11 +167,16 @@ def install_wheel(
     if not pip_executable.is_file():
         raise PackageInstallationError(f"pip est introuvable dans {target_environment}.")
 
+    offline_options = (
+        [] if dependencies_path is None else ["--no-index", "--find-links", str(dependencies_path)]
+    )
+
     _run_command(
         [
             str(pip_executable),
             "install",
             "--disable-pip-version-check",
+            *offline_options,
             str(package_path),
         ],
         timeout=timeout,

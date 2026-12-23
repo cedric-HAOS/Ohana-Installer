@@ -20,6 +20,7 @@ from ohana_installer.administration import (
     AGENT_PLUGIN_CONFIGURATION_FILENAMES,
     DNSMASQ_MANAGED_FILES,
 )
+from ohana_installer.commands.update import UPDATE_DEGRADED
 from ohana_installer.restore_authorizations import stage_authorizations
 from ohana_installer.restore_manifest import (
     BACKUP_ID_PATTERN,
@@ -426,7 +427,9 @@ def install_platform(
         (*command, action, "--yes", *selection, *downgrade, *restore_options),
         check=False,
     )
-    if result.returncode != 0:
+    # Un service déjà en panne avant la restauration n'a pas à l'empêcher : les données
+    # restaurées ensuite sont peut-être ce qui le répare.
+    if result.returncode not in (0, UPDATE_DEGRADED):
         raise RestoreError("Installation de la composition Agent/Vision sauvegardée impossible.")
 
 

@@ -607,6 +607,7 @@ def _install_component(
         install_wheel(
             downloaded_component.path,
             environment_path,
+            dependencies_path=downloaded_component.dependencies_path,
         )
         installed_component = verify_component_command(
             environment_path=environment_path,

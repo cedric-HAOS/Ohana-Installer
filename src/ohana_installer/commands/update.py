@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import signal
 import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal, NoReturn
@@ -66,6 +69,7 @@ from ohana_installer.github import (
     discover_latest_release,
     download_release_asset,
 )
+from ohana_installer.health import wait_until_healthy
 from ohana_installer.manifest import (
     ComponentManifest,
     ManifestError,
@@ -74,6 +78,7 @@ from ohana_installer.manifest import (
 from ohana_installer.python_package import (
     InstalledPythonComponent,
     PackageInstallationError,
+    download_dependencies,
     inspect_installed_component,
     upgrade_wheel,
     verify_component_command,
@@ -85,6 +90,7 @@ from ohana_installer.release_selection import (
     release_selection_arguments,
     selection_from_args,
 )
+from ohana_installer.rollback import PreviousVersions, exclusive_update
 from ohana_installer.static_site import (
     InstalledStaticComponent,
     StaticSiteInstallationError,
@@ -97,17 +103,30 @@ from ohana_installer.system_capabilities import (
     provision_profile,
 )
 from ohana_installer.systemd import (
+    SYSTEMD_SYSTEM_DIRECTORY,
     GeneratedSystemdService,
     InstalledSystemdService,
     SystemdCommandError,
     SystemdGenerationError,
     SystemdInstallationError,
     install_generated_services,
+    reload_systemd_daemon,
+    start_systemd_service,
     stop_systemd_service,
 )
 from ohana_installer.version import __version__
 
 UPDATE_ERROR = 3
+# Nouvelle version installée, mais un service déjà en panne avant elle l'est toujours.
+UPDATE_DEGRADED = 4
+# Un Raspberry Pi met plusieurs dizaines de secondes à démarrer les deux services.
+START_TIMEOUT_SECONDS = 120.0
+# Avant la mise à jour, un service sain répond aussitôt ; ce délai ne sert qu'à celui
+# qui vient d'être démarré.
+BASELINE_TIMEOUT_SECONDS = 30.0
+INTERRUPTION_SIGNALS = tuple(
+    getattr(signal, name) for name in ("SIGHUP", "SIGTERM") if hasattr(signal, name)
+)
 INSTALLER_REPOSITORY = "cedric-HAOS/Ohana-Installer"
 INSTALLER_COMMAND_NAME = "ohana"
 INSTALLER_DISTRIBUTION_NAME = "ohana_installer"
@@ -510,44 +529,48 @@ def run(args: argparse.Namespace) -> int:
         return UPDATE_ERROR
 
     try:
-        if not _update_installer_first(
-            args,
-            release_selection=release_selection,
-            assume_yes=assume_yes,
-            if_needed=if_needed,
-            allow_downgrade=allow_downgrade,
-        ):
-            return 0
+        with exclusive_update():
+            _recover_interrupted_update()
 
-        print()
-        print("Téléchargement du catalogue et du manifeste officiels...")
-
-        with tempfile.TemporaryDirectory(
-            prefix="ohana-installer-update-",
-        ) as temporary_directory:
-            temporary_path = Path(temporary_directory)
-            plan = _plan_update(
-                temporary_path,
-                release_selection,
+            if not _update_installer_first(
+                args,
+                release_selection=release_selection,
+                assume_yes=assume_yes,
                 if_needed=if_needed,
                 allow_downgrade=allow_downgrade,
-            )
-
-            if plan is None:
-                return 0
-
-            print()
-
-            if not confirm_action(
-                "Appliquer cette mise à jour Ohana ?",
-                assume_yes=assume_yes,
             ):
-                print("Mise à jour annulée.")
                 return 0
 
             print()
-            if not _apply_update(plan, temporary_path):
-                return UPDATE_ERROR
+            print("Téléchargement du catalogue et du manifeste officiels...")
+
+            with tempfile.TemporaryDirectory(
+                prefix="ohana-installer-update-",
+            ) as temporary_directory:
+                temporary_path = Path(temporary_directory)
+                plan = _plan_update(
+                    temporary_path,
+                    release_selection,
+                    if_needed=if_needed,
+                    allow_downgrade=allow_downgrade,
+                )
+
+                if plan is None:
+                    return 0
+
+                print()
+
+                if not confirm_action(
+                    "Appliquer cette mise à jour Ohana ?",
+                    assume_yes=assume_yes,
+                ):
+                    print("Mise à jour annulée.")
+                    return 0
+
+                print()
+                result = _apply_update(plan, temporary_path)
+                if result != 0:
+                    return result
     except failure_types(_UPDATE_FAILURES) as error:
         print(failure_message(error, _UPDATE_FAILURES))
         return UPDATE_ERROR
@@ -651,8 +674,8 @@ def _plan_update(
     )
 
 
-def _apply_update(plan: _UpdatePlan, temporary_path: Path) -> bool:
-    """Apply the plan, then return whether every service is active again."""
+def _apply_update(plan: _UpdatePlan, temporary_path: Path) -> int:
+    """Apply the plan and return the exit code; a failure puts the previous versions back."""
     manifest = plan.manifest
     updated_identifiers = plan.updated_identifiers
 
@@ -661,7 +684,10 @@ def _apply_update(plan: _UpdatePlan, temporary_path: Path) -> bool:
         _display_profile_provisioning(provision_profile(manifest.profile))
         print()
 
-    downloaded_components = _download_updated_components(plan, temporary_path)
+    downloaded_components = _prepare_dependencies(
+        _download_updated_components(plan, temporary_path),
+        temporary_path,
+    )
 
     print()
     print("Téléchargement des configurations...")
@@ -685,6 +711,8 @@ def _apply_update(plan: _UpdatePlan, temporary_path: Path) -> bool:
     print()
     print("Vérification des fichiers de configuration...")
 
+    previous_versions = PreviousVersions()
+    previous_versions.remember_files()
     display_installed_configurations(_install_configurations(downloaded_configurations))
 
     if AGENT_IDENTIFIER in updated_identifiers:
@@ -706,6 +734,53 @@ def _apply_update(plan: _UpdatePlan, temporary_path: Path) -> bool:
                 "--config /etc/ohana-agent/rclone.conf"
             )
 
+    identifiers = tuple(service.component.identifier for service in generated_services)
+    already_failing = set(wait_until_healthy(identifiers, timeout=BASELINE_TIMEOUT_SECONDS))
+    service_names = tuple(service.path.name for service in generated_services)
+
+    with _interruptions_as_exit():
+        try:
+            failing = _switch_versions(
+                plan,
+                previous_versions,
+                generated_services=generated_services,
+                downloaded_components=downloaded_components,
+            )
+            regressions = failing - already_failing
+            if not regressions:
+                previous_versions.forget()
+        except failure_types(_UPDATE_FAILURES) as error:
+            _say(failure_message(error, _UPDATE_FAILURES))
+            _roll_back(previous_versions, service_names)
+            return UPDATE_ERROR
+        except BaseException:
+            _roll_back(previous_versions, service_names)
+            raise
+
+        if regressions:
+            _roll_back(previous_versions, service_names)
+            return UPDATE_ERROR
+
+    if failing:
+        # L'ancienne version ne répondait pas non plus : y revenir ne réparerait rien
+        # et empêcherait d'installer un correctif.
+        print()
+        print(
+            "⚠ Ce service ne répondait déjà pas avant la mise à jour ; "
+            "la nouvelle version est conservée."
+        )
+        return UPDATE_DEGRADED
+    return 0
+
+
+def _switch_versions(
+    plan: _UpdatePlan,
+    previous_versions: PreviousVersions,
+    *,
+    generated_services: tuple[GeneratedSystemdService, ...],
+    downloaded_components: tuple[DownloadedComponent, ...],
+) -> set[str]:
+    """Replace the packages while services are stopped; return the failing ones."""
     print()
     print("Arrêt des services systemd...")
 
@@ -714,16 +789,117 @@ def _apply_update(plan: _UpdatePlan, temporary_path: Path) -> bool:
     for generated_service in generated_services:
         print(f"✓ {generated_service.path.name} arrêté.")
 
-    _replace_packages(updated_identifiers, downloaded_components)
+    previous_versions.set_aside(plan.updated_identifiers)
+    _replace_packages(plan.updated_identifiers, downloaded_components)
 
     print()
     print("Préparation de l'administration graphique...")
 
     administration = prepare_administration(
-        agent_version=_component_version(manifest, AGENT_IDENTIFIER)
+        agent_version=_component_version(plan.manifest, AGENT_IDENTIFIER)
     )
     display_administration(administration)
     return _restart_services(generated_services, administration)
+
+
+def _say(message: str = "") -> None:
+    """Print during a rollback, even when the SSH session is gone."""
+    with suppress(OSError):
+        print(message)
+
+
+def _ignore_interruptions() -> None:
+    """Let a rollback finish once it has begun."""
+    for number in INTERRUPTION_SIGNALS:
+        signal.signal(number, signal.SIG_IGN)
+
+
+@contextmanager
+def _interruptions_as_exit() -> Iterator[None]:
+    """Turn a closed SSH session or a stop request into an exit that rolls back."""
+
+    def interrupt(_number: int, _frame: object) -> NoReturn:
+        _ignore_interruptions()
+        raise SystemExit(UPDATE_ERROR)
+
+    handlers = {number: signal.signal(number, interrupt) for number in INTERRUPTION_SIGNALS}
+    try:
+        yield
+    finally:
+        for number, handler in handlers.items():
+            signal.signal(number, handler)
+
+
+def _recover_interrupted_update() -> None:
+    """Finish the rollback of an update cut off by a power loss or a crash."""
+    previous_versions = PreviousVersions()
+
+    if not previous_versions.pending():
+        previous_versions.clean()
+        return
+
+    print("⚠ Une mise à jour précédente a été interrompue.")
+    service_names = tuple(
+        name
+        for name in ("ohana-agent.service", "ohana-vision.service")
+        if (SYSTEMD_SYSTEM_DIRECTORY / name).is_file()
+    )
+    with _interruptions_as_exit():
+        restored = _roll_back(previous_versions, service_names)
+    if not restored:
+        raise PackageInstallationError(
+            "les versions précédentes n'ont pas pu être remises en place."
+        )
+    print()
+
+
+def _roll_back(previous_versions: PreviousVersions, service_names: tuple[str, ...]) -> bool:
+    """Put the previous versions back in service; every step runs whatever happens."""
+    _ignore_interruptions()
+    _say()
+    _say("Retour aux versions précédentes...")
+
+    for service_name in service_names:
+        try:
+            stop_systemd_service(service_name)
+        except SystemdCommandError as error:
+            _say(f"⚠ {error}")
+
+    restored, errors = previous_versions.restore()
+    for name in restored:
+        _say(f"✓ {name} remis à sa version précédente.")
+    for error in errors:
+        _say(f"✗ Remise en place impossible : {error}")
+
+    try:
+        reload_systemd_daemon()
+    except SystemdCommandError as error:
+        _say(f"⚠ {error}")
+
+    not_started = set()
+    for service_name in service_names:
+        try:
+            start_systemd_service(service_name)
+        except SystemdCommandError as error:
+            not_started.add(service_name)
+            _say(f"✗ {error}")
+
+    failures = wait_until_healthy(
+        (_service_identifier(name) for name in service_names if name not in not_started),
+        timeout=START_TIMEOUT_SECONDS,
+    )
+    for identifier, reason in failures.items():
+        _say(f"✗ ohana-{identifier}.service ne répond pas : {reason}.")
+
+    if errors or not_started or failures:
+        _say("✗ Une intervention manuelle est nécessaire : voir docs/Installation.md.")
+    else:
+        _say("✓ Les versions précédentes sont de nouveau en service.")
+    return not errors
+
+
+def _service_identifier(service_name: str) -> str:
+    return service_name.removeprefix("ohana-").removesuffix(".service")
 
 
 def _download_updated_components(
@@ -743,6 +919,29 @@ def _download_updated_components(
         print(f"✓ {component.name} {component.version} téléchargé.")
 
     return downloaded_components
+
+
+def _prepare_dependencies(
+    downloaded_components: tuple[DownloadedComponent, ...],
+    temporary_path: Path,
+) -> tuple[DownloadedComponent, ...]:
+    """Fetch every dependency while the services still run."""
+    prepared = []
+
+    for downloaded_component in downloaded_components:
+        component = downloaded_component.component
+        if component.package.type == "wheel":
+            downloaded_component = replace(
+                downloaded_component,
+                dependencies_path=download_dependencies(
+                    downloaded_component.path,
+                    temporary_path / f"dependencies-{component.identifier}",
+                ),
+            )
+            print(f"✓ Dépendances de {component.name} téléchargées.")
+        prepared.append(downloaded_component)
+
+    return tuple(prepared)
 
 
 def _replace_packages(
@@ -778,7 +977,8 @@ def _replace_packages(
 def _restart_services(
     generated_services: tuple[GeneratedSystemdService, ...],
     administration: AdministrationPreparation,
-) -> bool:
+) -> set[str]:
+    """Restart every service and return the identifiers of those that fail."""
     print()
     print("Mise à jour des services systemd...")
 
@@ -823,9 +1023,19 @@ def _restart_services(
     print()
     print("Vérification des services systemd...")
 
-    return display_service_statuses(
-        _check_services(installed_services), stop_at_first_failure=False
+    failures = wait_until_healthy(
+        tuple(service.component.identifier for service in installed_services),
+        timeout=START_TIMEOUT_SECONDS,
     )
+    statuses = _check_services(installed_services)
+    display_service_statuses(statuses, stop_at_first_failure=False)
+
+    for identifier, reason in failures.items():
+        print(f"✗ ohana-{identifier}.service ne répond pas : {reason}.")
+
+    return set(failures) | {
+        _service_identifier(status.service_name) for status in statuses if not status.active
+    }
 
 
 def _display_update_summary(plan: _UpdatePlan) -> None:

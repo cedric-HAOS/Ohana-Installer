@@ -8,6 +8,11 @@ Le format s'inspire de **Keep a Changelog** et respecte le **Versioning Sémanti
 
 ## Non publié
 
+- `ohana update` revient seul aux versions précédentes quand la mise à jour échoue. L'installation en place est renommée en `<chemin>.previous` pendant l'opération, puis supprimée si tout fonctionne, ou remise avec ses configurations YAML et ses unités systemd. Une base (Vision, file d'envoi d'Agent) n'est remise que si la nouvelle version a changé son schéma ; sinon les dernières données sont gardées.
+- Après le redémarrage, les services doivent répondre en HTTP sous 120 s, sans erreur 500. `systemctl is-active` seul laissait passer un service actif qui répondait 500 à tout (4 décembre). Un service déjà en panne avant la mise à jour ne provoque pas de retour arrière : la nouvelle version, peut-être son correctif, est gardée et la commande rend le code 4, que `ohana restore` accepte.
+- Les dépendances Python sont téléchargées avant l'arrêt des services : une panne de réseau n'interrompt plus rien.
+- Une mise à jour coupée net (courant, plantage) est reprise au `ohana update` suivant, qui remet d'abord les versions précédentes. Une session SSH fermée déclenche le retour arrière. Deux mises à jour simultanées sont refusées.
+
 ## [1.21.0] — 2026-12-13 — Assistant de redémarrage
 
 - Assistant de redémarrage : `ohana-system-reboot.service` (commande fixe `systemctl reboot`, précédée de 5 s pour laisser l'Agent répondre) et son unité de chemin `ohana-system-reboot.path` sont installés avec les assistants apt. Le contenu de la demande ne choisit rien ; c'est l'Agent qui n'écrit la demande que sur confirmation du propriétaire et si un redémarrage est requis.

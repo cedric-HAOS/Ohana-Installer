@@ -66,6 +66,8 @@ class DownloadedComponent:
 
     component: ComponentManifest
     path: Path
+    # Wheels des dépendances déjà téléchargés; None : pip les télécharge à l'installation.
+    dependencies_path: Path | None = None
 
 
 @dataclass(frozen=True)

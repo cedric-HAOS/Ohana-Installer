@@ -37,6 +37,7 @@ from ohana_installer.network import (
     NetworkProvisioningError,
     remove_network_administration,
 )
+from ohana_installer.rollback import ROLLBACK_DIRECTORY, leftover_paths
 from ohana_installer.systemd import (
     SYSTEMD_SYSTEM_DIRECTORY,
     SystemdCommandError,
@@ -123,7 +124,10 @@ def run(args: argparse.Namespace) -> int:
         installed_services = tuple(
             service_name for service_name in SERVICE_NAMES if _service_is_installed(service_name)
         )
-        existing_paths = tuple(path for path in INSTALLATION_PATHS if path.exists())
+        existing_paths = (
+            *(path for path in INSTALLATION_PATHS if path.exists()),
+            *leftover_paths(),
+        )
         network_administration_exists = any(
             path.exists()
             for path in (
@@ -222,6 +226,13 @@ def run(args: argparse.Namespace) -> int:
                 print(f"✓ {installation_path} supprimé.")
             else:
                 print(f"✓ {installation_path} déjà absent.")
+
+        for leftover_path in leftover_paths():
+            _remove_installation_path(leftover_path)
+            print(f"✓ {leftover_path} supprimé.")
+
+        if ROLLBACK_DIRECTORY.exists():
+            _remove_installation_path(ROLLBACK_DIRECTORY)
 
     except SystemdCommandError as error:
         print(f"✗ Commande systemd impossible : {error}")
