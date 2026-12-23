@@ -13,6 +13,7 @@ from ohana_installer.manifest import (
     ComponentService,
 )
 from ohana_installer.systemd import (
+    VISION_SANDBOX,
     GeneratedSystemdService,
     InstalledSystemdService,
     SystemdCommandError,
@@ -604,6 +605,14 @@ def test_generate_systemd_services_generates_declared_services(
     vision_content = (tmp_path / "ohana-vision.service").read_text(encoding="utf-8")
     assert "StateDirectory=ohana-vision" in vision_content
     assert "StateDirectoryMode=0750" in vision_content
+    agent_lines = (tmp_path / "ohana-agent.service").read_text(encoding="utf-8").splitlines()
+    vision_lines = vision_content.splitlines()
+    service_section = vision_lines[
+        vision_lines.index("[Service]") : vision_lines.index("[Install]")
+    ]
+    assert set(VISION_SANDBOX) <= set(service_section)
+    # L'assistant réseau de l'Agent, lancé par sudo, hériterait de ces restrictions.
+    assert set(VISION_SANDBOX).isdisjoint(agent_lines)
 
 
 def test_generate_systemd_services_ignores_component_without_service(

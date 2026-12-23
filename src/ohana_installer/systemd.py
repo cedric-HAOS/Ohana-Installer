@@ -16,6 +16,32 @@ from ohana_installer.manifest import (
 SYSTEMD_SYSTEM_DIRECTORY = Path("/etc/systemd/system")
 DEFAULT_SYSTEMCTL_TIMEOUT = 30.0
 
+# Vision n'écrit que dans son StateDirectory et ne lance aucun programme. L'Agent
+# n'a pas ces lignes : son assistant réseau, lancé en root par sudo, en hériterait.
+VISION_SANDBOX = (
+    "ProtectSystem=strict",
+    "ProtectHome=true",
+    "PrivateTmp=true",
+    "PrivateDevices=true",
+    "ProtectClock=true",
+    "ProtectControlGroups=true",
+    "ProtectHostname=true",
+    "ProtectKernelLogs=true",
+    "ProtectKernelModules=true",
+    "ProtectKernelTunables=true",
+    "ProtectProc=invisible",
+    "CapabilityBoundingSet=",
+    "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX",
+    "RestrictNamespaces=true",
+    "RestrictRealtime=true",
+    "RestrictSUIDSGID=true",
+    "LockPersonality=true",
+    "SystemCallArchitectures=native",
+    "SystemCallFilter=@system-service",
+    # Un appel hors liste échoue au lieu de tuer Vision.
+    "SystemCallErrorNumber=EPERM",
+)
+
 
 class SystemdCommandError(RuntimeError):
     """Erreur pendant l'exécution d'une commande systemctl."""
@@ -196,6 +222,7 @@ def render_systemd_service(
                 if service.filename == "ohana-agent.service"
                 else "NoNewPrivileges=true"
             ),
+            *(VISION_SANDBOX if service.filename == "ohana-vision.service" else ()),
             "",
             "[Install]",
             "WantedBy=multi-user.target",
