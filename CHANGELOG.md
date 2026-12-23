@@ -8,6 +8,8 @@ Le format s'inspire de **Keep a Changelog** et respecte le **Versioning Sémanti
 
 ## Non publié
 
+## [1.22.0] — 2026-12-23 — Restauration
+
 - Restauration : la date d'une sauvegarde est affichée à l'heure de Paris, et non plus en UTC.
 - Qualité : les types sont vérifiés par `mypy` dans la CI.
 - Les releases doivent être signées par la clé Ohana (`SHA256SUMS.sig`, vérifiée avec `ssh-keygen`). L'empreinte donnée par GitHub ne révélait pas une release remplacée depuis un compte piraté. Une release non signée, modifiée, ou signée pour un autre dépôt ou une autre version est refusée, à l'installation comme à la mise à jour. Les compositions antérieures sont à signer avant de pouvoir être réinstallées.
