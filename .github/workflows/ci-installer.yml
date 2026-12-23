@@ -53,6 +53,9 @@ jobs:
       - name: Installer le projet et ses dépendances de développement
         run: python -m pip install -e ".[dev]"
 
+      - name: mypy
+        run: python -m mypy
+
       - name: pytest
         run: python -m pytest -q -ra
 

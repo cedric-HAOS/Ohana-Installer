@@ -456,7 +456,8 @@ def _numeric_version(version: str) -> tuple[int, int, int] | None:
     parts = version.split(".")
     if len(parts) != 3 or not all(part.isdigit() for part in parts):
         return None
-    return tuple(int(part) for part in parts)
+    major, minor, patch = parts
+    return int(major), int(minor), int(patch)
 
 
 def _is_downgrade(status: InstalledStatus, entry: PlatformReleaseEntry) -> bool:
@@ -804,6 +805,7 @@ def run(
             _render_step_artwork(destination, "quit")
             _write(destination, "Au revoir.")
             return 0
+        result: int | None
         if choice == "1":
             result, identity_ready = _install(command_runner, destination)
             identity_checked = identity_checked or identity_ready

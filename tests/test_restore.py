@@ -10,11 +10,13 @@ import subprocess
 import tarfile
 from contextlib import nullcontext
 from dataclasses import replace
+from datetime import timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from ohana_installer.commands import restore as restore_command
 from ohana_installer.commands.restore import (
     _choose_remote_manifest,
     _icloud_config,
@@ -392,8 +394,11 @@ def test_restore_honors_explicit_rclone_configuration(tmp_path: Path) -> None:
 
 
 def test_icloud_choice_lists_valid_backups_and_selects_by_number(
-    capsys: pytest.CaptureFixture[str],
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # Windows n'a pas de base de fuseaux horaires : l'heure d'été est donnée ici.
+    paris_summer = timezone(timedelta(hours=2))
+    monkeypatch.setattr(restore_command, "local_zone", lambda: paris_summer)
     newer = json.loads(_manifest())
     newer["backup_id"] = "20260814T120000Z"
     newer["created_at"] = "2026-08-14T12:00:00Z"
@@ -415,7 +420,8 @@ def test_icloud_choice_lists_valid_backups_and_selects_by_number(
     assert selected is not None
     assert selected[0].backup_id == "20260813T120000Z"
     output = capsys.readouterr().out
-    assert "14/08/2026 12:00 UTC" in output
+    assert "14/08/2026 14:00" in output  # 12:00 UTC, heure de Paris
+    assert "UTC" not in output
     assert "Platform 1.0.53" in output
     assert "Agent 1.12.7 / Vision 1.11.8" in output
 

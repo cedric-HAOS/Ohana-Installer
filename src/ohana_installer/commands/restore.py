@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ohana_installer.age_identity import (
@@ -40,6 +40,7 @@ from ohana_installer.restore_manifest import (
 )
 from ohana_installer.restore_report import (
     RestoreProgress,
+    local_zone,
     outcome_for_failure,
     write_report,
 )
@@ -128,7 +129,10 @@ def _display_backup_date(value: str) -> str:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return value
-    return parsed.strftime("%d/%m/%Y %H:%M UTC")
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    local = parsed.astimezone(local_zone())
+    return f"{local:%d/%m/%Y %H:%M}" + (" UTC" if local.tzinfo is UTC else "")
 
 
 def _choose_remote_manifest(
@@ -239,7 +243,7 @@ def run(args: argparse.Namespace) -> int:
             progress.backup_id = manifest.backup_id
             progress.stage = "download"
             print(f"Sauvegarde INFRA-01 {manifest.backup_id}")
-            print(f"Créée le        : {manifest.created_at}")
+            print(f"Créée le        : {_display_backup_date(manifest.created_at)}")
             platform = manifest.platform_version or "déduite du couple sauvegardé"
             print(f"Platform        : {platform}")
             print(f"Agent / Vision  : {manifest.agent_version} / {manifest.vision_version}")

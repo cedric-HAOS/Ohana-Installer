@@ -29,7 +29,7 @@ _SECRETS = re.compile(
 )
 
 
-def _local_zone() -> tzinfo:
+def local_zone() -> tzinfo:
     """Paris, or UTC where the machine has no time zone database (the Agent
     expresses every report in Paris time anyway)."""
     try:
@@ -66,7 +66,7 @@ def write_report(
     """Write the report; returns its path, or ``None`` when it cannot be written."""
     if outcome not in OUTCOMES:
         raise ValueError(f"Résultat de restauration inconnu : {outcome!r}.")
-    zone = _local_zone()
+    zone = local_zone()
     finished = (now or datetime.now(zone)).astimezone(zone)
     report_id = str(uuid4())
     document = {

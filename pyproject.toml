@@ -41,9 +41,11 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "build>=1.2",
+    "mypy~=2.5.0",
     "pytest>=8.3",
     "pytest-cov>=6.0",
     "ruff~=0.16.0",
+    "types-PyYAML>=6.0",
 ]
 
 
@@ -83,6 +85,13 @@ source = ["ohana_installer"]
 show_missing = true
 skip_covered = true
 fail_under = 80
+
+
+[tool.mypy]
+python_version = "3.13"
+platform = "linux"
+files = ["src"]
+ignore_missing_imports = true
 
 
 [tool.ruff]

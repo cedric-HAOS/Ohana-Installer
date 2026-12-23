@@ -124,9 +124,9 @@ def _extract_archive(source: Path, destination: Path) -> None:
     if source.name.endswith(".zip"):
         try:
             with zipfile.ZipFile(source) as archive:
-                members = archive.infolist()
-                _validate_members((member.filename for member in members), destination)
-                if any((member.external_attr >> 16) & 0o170000 == 0o120000 for member in members):
+                entries = archive.infolist()
+                _validate_members((entry.filename for entry in entries), destination)
+                if any((entry.external_attr >> 16) & 0o170000 == 0o120000 for entry in entries):
                     raise StaticSiteInstallationError("Archive ZIP PWA invalide.")
                 archive.extractall(destination)
             return

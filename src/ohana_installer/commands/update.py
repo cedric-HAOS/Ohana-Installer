@@ -267,11 +267,7 @@ def _versions_are_current(
         InstalledComponent | None,
     ],
 ) -> bool:
-    return all(
-        installed_components[component.identifier] is not None
-        and installed_components[component.identifier].version == component.version
-        for component in manifest.components
-    )
+    return not _components_requiring_update(manifest, installed_components)
 
 
 def _components_requiring_update(
@@ -286,8 +282,8 @@ def _components_requiring_update(
     return tuple(
         component
         for component in manifest.components
-        if installed_components[component.identifier] is None
-        or installed_components[component.identifier].version != component.version
+        if (installed := installed_components[component.identifier]) is None
+        or installed.version != component.version
     )
 
 
@@ -297,7 +293,8 @@ def _numeric_version(version: str) -> tuple[int, int, int] | None:
     if len(parts) != 3 or not all(part.isdigit() for part in parts):
         return None
 
-    return tuple(int(part) for part in parts)
+    major, minor, patch = parts
+    return int(major), int(minor), int(patch)
 
 
 def _release_version(release: GitHubRelease) -> str:
@@ -435,7 +432,7 @@ def _reject_downgrades(
     manifest: PlatformManifest,
     installed_components: dict[
         str,
-        InstalledPythonComponent | None,
+        InstalledComponent | None,
     ],
     *,
     allow_downgrade: bool = False,
@@ -873,8 +870,8 @@ def _roll_back(previous_versions: PreviousVersions, service_names: tuple[str, ..
     restored, errors = previous_versions.restore()
     for name in restored:
         _say(f"✓ {name} remis à sa version précédente.")
-    for error in errors:
-        _say(f"✗ Remise en place impossible : {error}")
+    for detail in errors:
+        _say(f"✗ Remise en place impossible : {detail}")
 
     try:
         reload_systemd_daemon()

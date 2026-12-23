@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 from contextlib import closing, suppress
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any, BinaryIO
+from typing import IO, Any
 
 from ohana_installer import adguard_sync
 from ohana_installer.administration import (
@@ -134,7 +134,7 @@ def select_remote_manifest(
     if requested_id is not None:
         if requested_id not in backup_ids:
             raise RestoreError("La sauvegarde iCloud demandée est introuvable.")
-        candidates = (requested_id,)
+        candidates: tuple[str, ...] = (requested_id,)
     else:
         candidates = tuple(reversed(backup_ids))
     for backup_id in candidates:
@@ -236,13 +236,14 @@ def rclone_read_bytes(
         check=False,
     )
     if result.returncode != 0:
-        detail = (result.stderr or b"erreur inconnue").decode(errors="replace").strip()
-        raise RestoreError(f"Impossible de lire {remote_path} : {detail}")
-    return result.stdout
+        stderr = result.stderr or b"erreur inconnue"
+        detail = stderr if isinstance(stderr, str) else stderr.decode(errors="replace")
+        raise RestoreError(f"Impossible de lire {remote_path} : {detail.strip()}")
+    return result.stdout.encode() if isinstance(result.stdout, str) else result.stdout
 
 
 def decrypt_and_extract(
-    encrypted_stream: BinaryIO,
+    encrypted_stream: IO[bytes],
     *,
     manifest: RestoreManifest,
     identity_path: Path,
