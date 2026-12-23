@@ -424,7 +424,7 @@ def test_repository_manifest_is_valid() -> None:
     manifest = load_manifest(manifest_path)
 
     assert manifest.platform_name == "Ohana"
-    assert manifest.platform_version == "1.0.169"
+    assert manifest.platform_version == "1.0.170"
     assert manifest.runtime.minimum_python_version == "3.13"
     assert any(pin.startswith("fastapi==") for pin in manifest.runtime.python_constraints)
     assert {component.identifier for component in manifest.components} == {
@@ -448,9 +448,9 @@ def test_repository_manifest_is_valid() -> None:
         component for component in manifest.components if component.identifier == "vision"
     )
 
-    assert agent.version == "1.63.0"
-    assert agent.release_tag == "v1.63.0"
-    assert agent.package.filename == ("ohana_agent-1.63.0-py3-none-any.whl")
+    assert agent.version == "1.64.0"
+    assert agent.release_tag == "v1.64.0"
+    assert agent.package.filename == ("ohana_agent-1.64.0-py3-none-any.whl")
     assert agent.configuration is not None
     assert agent.service is not None
     assert agent.service.user == "ohana-agent"
@@ -503,9 +503,9 @@ def test_repository_manifest_is_valid() -> None:
         "/etc/ohana-agent/plugins/zwave.yaml",
     )
 
-    assert vision.version == "1.51.0"
-    assert vision.release_tag == "v1.51.0"
-    assert vision.package.filename == ("ohana_vision-1.51.0-py3-none-any.whl")
+    assert vision.version == "1.52.0"
+    assert vision.release_tag == "v1.52.0"
+    assert vision.package.filename == ("ohana_vision-1.52.0-py3-none-any.whl")
     assert vision.configuration is not None
     assert vision.service is not None
     assert vision.service.user == "ohana-vision"
@@ -517,9 +517,9 @@ def test_repository_manifest_is_valid() -> None:
     shizune = next(
         component for component in manifest.components if component.identifier == "shizune"
     )
-    assert shizune.version == "0.7.0"
+    assert shizune.version == "0.7.1"
     assert shizune.package.type == "static"
-    assert shizune.package.filename == "shizune-pwa-0.7.0.tar.gz"
+    assert shizune.package.filename == "shizune-pwa-0.7.1.tar.gz"
     assert shizune.static is not None
     assert shizune.static.directory == Path("/var/www/shizune")
 
