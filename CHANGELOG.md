@@ -11,6 +11,7 @@ Le format s'inspire de **Keep a Changelog** et respecte le **Versioning Sémanti
 - `ohana update` revient seul aux versions précédentes quand la mise à jour échoue. L'installation en place est renommée en `<chemin>.previous` pendant l'opération, puis supprimée si tout fonctionne, ou remise avec ses configurations YAML et ses unités systemd. Une base (Vision, file d'envoi d'Agent) n'est remise que si la nouvelle version a changé son schéma ; sinon les dernières données sont gardées.
 - Après le redémarrage, les services doivent répondre en HTTP sous 120 s, sans erreur 500. `systemctl is-active` seul laissait passer un service actif qui répondait 500 à tout (4 décembre). Un service déjà en panne avant la mise à jour ne provoque pas de retour arrière : la nouvelle version, peut-être son correctif, est gardée et la commande rend le code 4, que `ohana restore` accepte.
 - Les dépendances Python sont téléchargées avant l'arrêt des services : une panne de réseau n'interrompt plus rien.
+- Agent et Vision sont installés, à l'installation comme à la mise à jour, avec les versions exactes de dépendances de la release Platform (`runtime.python.constraints`). Une release Platform sans cette liste (1.0.169 et antérieures) garde l'ancien comportement : les versions les plus récentes.
 - Une mise à jour coupée net (courant, plantage) est reprise au `ohana update` suivant, qui remet d'abord les versions précédentes. Une session SSH fermée déclenche le retour arrière. Deux mises à jour simultanées sont refusées.
 
 ## [1.21.0] — 2026-12-13 — Assistant de redémarrage

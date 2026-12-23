@@ -426,6 +426,7 @@ def test_repository_manifest_is_valid() -> None:
     assert manifest.platform_name == "Ohana"
     assert manifest.platform_version == "1.0.169"
     assert manifest.runtime.minimum_python_version == "3.13"
+    assert any(pin.startswith("fastapi==") for pin in manifest.runtime.python_constraints)
     assert {component.identifier for component in manifest.components} == {
         "agent",
         "vision",
@@ -657,3 +658,33 @@ def test_parse_manifest_reads_component_services() -> None:
     assert vision.service is not None
     assert vision.service.filename == "ohana-vision.service"
     assert vision.service.arguments == ()
+
+
+def _manifest_with_constraints(constraints: object) -> dict:
+    runtime = {"python": {"minimum_version": "3.13", "constraints": constraints}}
+    return {**VALID_MANIFEST, "runtime": runtime}
+
+
+def test_manifest_reads_pinned_dependencies() -> None:
+    manifest = parse_manifest(_manifest_with_constraints(["fastapi==0.141.1"]))
+
+    assert manifest.runtime.python_constraints == ("fastapi==0.141.1",)
+    # Les releases Platform publiées avant cette liste restent installables.
+    assert parse_manifest(VALID_MANIFEST).runtime.python_constraints == ()
+
+
+@pytest.mark.parametrize(
+    "constraints",
+    [
+        "fastapi==0.141.1",
+        [1],
+        ["fastapi>=0.141"],
+        ["fastapi"],
+        ["--index-url=https://example.invalid/=="],
+        ["fastapi==0.141.1\n--index-url https://example.invalid/"],
+        ["fastapi @ https://example.invalid/fastapi.whl"],
+    ],
+)
+def test_manifest_rejects_anything_but_exact_versions(constraints: object) -> None:
+    with pytest.raises(ManifestError, match="versions exactes"):
+        parse_manifest(_manifest_with_constraints(constraints))

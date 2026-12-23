@@ -15,6 +15,11 @@ GITHUB_REPOSITORY_PATTERN = re.compile(
     r"[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9])?"
 )
 IDENTIFIER_PATTERN = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?")
+# Une version exacte et rien d'autre : la liste est écrite dans un fichier lu par pip,
+# qui accepterait aussi des options et des URL.
+PYTHON_CONSTRAINT_PATTERN = re.compile(
+    r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?==[A-Za-z0-9][A-Za-z0-9.!+_-]*"
+)
 
 
 class ManifestError(ValueError):
@@ -85,6 +90,8 @@ class RuntimeManifest:
     """Contraintes d'exécution de la plateforme."""
 
     minimum_python_version: str
+    # Versions exactes des dépendances ; vide pour les releases Platform <= 1.0.169.
+    python_constraints: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -278,8 +285,18 @@ def _parse_runtime(raw_runtime: Any) -> RuntimeManifest:
         "runtime.python",
     )
 
+    constraints = python.get("constraints", [])
+    if not isinstance(constraints, list) or not all(
+        isinstance(constraint, str) and PYTHON_CONSTRAINT_PATTERN.fullmatch(constraint)
+        for constraint in constraints
+    ):
+        raise ManifestError(
+            "runtime.python.constraints doit être une liste de versions exactes (paquet==version)."
+        )
+
     return RuntimeManifest(
         minimum_python_version=minimum_version,
+        python_constraints=tuple(constraints),
     )
 
 

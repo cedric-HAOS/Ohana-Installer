@@ -111,13 +111,15 @@ def download_dependencies(
     wheel_path: Path | str,
     directory: Path | str,
     *,
+    constraints: tuple[str, ...] = (),
     python_executable: Path | str = sys.executable,
     timeout: float = DEFAULT_COMMAND_TIMEOUT,
 ) -> Path:
     """Réunir un wheel et toutes ses dépendances avant d'arrêter un service.
 
     Une panne de réseau ou une dépendance introuvable est ainsi découverte pendant
-    que l'ancienne version fonctionne encore.
+    que l'ancienne version fonctionne encore. `constraints` impose les versions
+    contrôlées par la Sandbox ; sans elles, pip prend les plus récentes.
     """
 
     package_path = Path(wheel_path)
@@ -126,6 +128,19 @@ def download_dependencies(
     if not package_path.is_file():
         raise PackageInstallationError(f"Le wheel est introuvable : {package_path}.")
 
+    constraint_options: list[str] = []
+
+    if constraints:
+        constraints_path = target_directory / "constraints.txt"
+        try:
+            target_directory.mkdir(parents=True, exist_ok=True)
+            constraints_path.write_text("\n".join(constraints) + "\n", encoding="utf-8")
+        except OSError as error:
+            raise PackageInstallationError(
+                f"Impossible d'écrire les versions figées : {error}"
+            ) from error
+        constraint_options = ["--constraint", str(constraints_path)]
+
     _run_command(
         [
             str(python_executable),
@@ -133,6 +148,7 @@ def download_dependencies(
             "pip",
             "wheel",
             "--disable-pip-version-check",
+            *constraint_options,
             "--wheel-dir",
             str(target_directory),
             str(package_path),

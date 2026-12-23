@@ -76,7 +76,10 @@ def _isolate_from_the_host(
             system_directory=tmp_path / "systemd",
         ),
     )
-    monkeypatch.setattr(update_command, "download_dependencies", lambda _wheel, path: path)
+    monkeypatch.setattr(
+        "ohana_installer.commands.install.download_dependencies",
+        lambda _wheel, path, *, constraints: path,
+    )
     monkeypatch.setattr(update_command, "wait_until_healthy", lambda _identifiers, **_options: {})
     for name in ("stop_systemd_service", "start_systemd_service"):
         monkeypatch.setattr(update_command, name, lambda _service_name: None)

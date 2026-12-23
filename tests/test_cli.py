@@ -1320,6 +1320,14 @@ def test_install_cancellation_prevents_component_downloads(
 
 
 @pytest.fixture(autouse=True)
+def _avoid_real_dependency_download(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "ohana_installer.commands.install.download_dependencies",
+        lambda _wheel, directory, *, constraints: directory,
+    )
+
+
+@pytest.fixture(autouse=True)
 def _avoid_real_rclone_install(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "ohana_installer.commands.install.ensure_rclone",

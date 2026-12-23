@@ -164,7 +164,7 @@ def platform(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Platform:
     replacements = {
         "PreviousVersions": platform.previous,
         "SYSTEMD_SYSTEM_DIRECTORY": platform.unit.parent,
-        "download_dependencies": lambda _wheel, directory: directory,
+        "_prepare_dependencies": lambda _manifest, components, _directory: components,
         "wait_until_healthy": platform.health,
         "_download_components": lambda manifest, directory: tuple(
             DownloadedComponent(component, directory / component.package.filename)
@@ -295,7 +295,7 @@ def test_unavailable_dependency_never_stops_a_service(
     def fail(*_args):
         raise PackageInstallationError("réseau coupé")
 
-    monkeypatch.setattr(update, "download_dependencies", fail)
+    monkeypatch.setattr(update, "_prepare_dependencies", fail)
 
     with pytest.raises(PackageInstallationError, match="réseau coupé"):
         update._apply_update(_plan(), tmp_path)

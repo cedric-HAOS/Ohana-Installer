@@ -43,6 +43,7 @@ from ohana_installer.commands.install import (
     _install_vision,
     _load_official_manifest,
     _load_selected_manifest,
+    _prepare_dependencies,
     _reload_systemd,
     _start_services,
     display_administration,
@@ -78,7 +79,6 @@ from ohana_installer.manifest import (
 from ohana_installer.python_package import (
     InstalledPythonComponent,
     PackageInstallationError,
-    download_dependencies,
     inspect_installed_component,
     upgrade_wheel,
     verify_component_command,
@@ -685,6 +685,7 @@ def _apply_update(plan: _UpdatePlan, temporary_path: Path) -> int:
         print()
 
     downloaded_components = _prepare_dependencies(
+        manifest,
         _download_updated_components(plan, temporary_path),
         temporary_path,
     )
@@ -919,29 +920,6 @@ def _download_updated_components(
         print(f"✓ {component.name} {component.version} téléchargé.")
 
     return downloaded_components
-
-
-def _prepare_dependencies(
-    downloaded_components: tuple[DownloadedComponent, ...],
-    temporary_path: Path,
-) -> tuple[DownloadedComponent, ...]:
-    """Fetch every dependency while the services still run."""
-    prepared = []
-
-    for downloaded_component in downloaded_components:
-        component = downloaded_component.component
-        if component.package.type == "wheel":
-            downloaded_component = replace(
-                downloaded_component,
-                dependencies_path=download_dependencies(
-                    downloaded_component.path,
-                    temporary_path / f"dependencies-{component.identifier}",
-                ),
-            )
-            print(f"✓ Dépendances de {component.name} téléchargées.")
-        prepared.append(downloaded_component)
-
-    return tuple(prepared)
 
 
 def _replace_packages(

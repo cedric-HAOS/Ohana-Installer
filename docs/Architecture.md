@@ -211,7 +211,8 @@ locaux existants.
 
 Une mise à jour qui échoue remet les versions précédentes en service :
 
-1. les wheels et toutes leurs dépendances sont téléchargés, services en marche ;
+1. les wheels et toutes leurs dépendances sont téléchargés, services en marche, aux
+   versions exactes de `runtime.python.constraints` quand le manifeste les donne ;
 2. les services sont arrêtés et chaque installation remplacée est renommée en
    `<chemin>.previous`. Un environnement Python contient son chemin absolu : le
    nouveau est donc construit au chemin définitif ;

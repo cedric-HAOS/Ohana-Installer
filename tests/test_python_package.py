@@ -435,10 +435,16 @@ def test_dependencies_are_collected_then_installed_offline(
     )
 
     dependencies = download_dependencies(
-        wheel_path, tmp_path / "dependencies", python_executable="python"
+        wheel_path,
+        tmp_path / "dependencies",
+        constraints=("fastapi==0.141.1", "uvloop==0.24.0"),
+        python_executable="python",
     )
     install_wheel(wheel_path, tmp_path / "venv", dependencies_path=dependencies)
 
+    constraints = dependencies / "constraints.txt"
     assert commands[0][:4] == ["python", "-m", "pip", "wheel"]
+    assert commands[0][5:7] == ["--constraint", str(constraints)]
+    assert constraints.read_text(encoding="utf-8") == "fastapi==0.141.1\nuvloop==0.24.0\n"
     assert commands[0][-3:] == ["--wheel-dir", str(dependencies), str(wheel_path)]
     assert commands[1][-4:] == ["--no-index", "--find-links", str(dependencies), str(wheel_path)]

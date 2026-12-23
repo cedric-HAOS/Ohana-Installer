@@ -6,7 +6,7 @@ import argparse
 import shutil
 import tempfile
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from ipaddress import IPv4Address, IPv4Interface
 from pathlib import Path
 
@@ -47,6 +47,7 @@ from ohana_installer.python_package import (
     InstalledPythonComponent,
     PackageInstallationError,
     create_virtual_environment,
+    download_dependencies,
     install_wheel,
     secure_installation_tree,
     verify_component_command,
@@ -298,6 +299,32 @@ def _download_components(
         manifest.components,
         directory,
     )
+
+
+def _prepare_dependencies(
+    manifest: PlatformManifest,
+    downloaded_components: tuple[DownloadedComponent, ...],
+    directory: Path,
+) -> tuple[DownloadedComponent, ...]:
+    """Réunir les dépendances, aux versions figées par la release Platform."""
+
+    prepared = []
+
+    for downloaded_component in downloaded_components:
+        component = downloaded_component.component
+        if component.package.type == "wheel":
+            downloaded_component = replace(
+                downloaded_component,
+                dependencies_path=download_dependencies(
+                    downloaded_component.path,
+                    directory / f"dependencies-{component.identifier}",
+                    constraints=manifest.runtime.python_constraints,
+                ),
+            )
+            print(f"✓ Dépendances de {component.name} téléchargées.")
+        prepared.append(downloaded_component)
+
+    return tuple(prepared)
 
 
 def _download_configurations(
@@ -898,6 +925,8 @@ def _download_release(
     for downloaded_component in downloaded_components:
         component = downloaded_component.component
         print(f"✓ {component.name} {component.version} téléchargé.")
+
+    downloaded_components = _prepare_dependencies(manifest, downloaded_components, temporary_path)
 
     print()
     print("Téléchargement des configurations...")
