@@ -39,6 +39,16 @@ from ohana_installer.manifest import (
     ManifestError,
 )
 
+
+@pytest.fixture(autouse=True)
+def signature_checked_elsewhere(monkeypatch: pytest.MonkeyPatch) -> None:
+    """La signature a ses propres tests, avec une vraie clé (test_release_signature.py)."""
+
+    monkeypatch.setattr(
+        "ohana_installer.github._require_signature", lambda release, *, timeout: release
+    )
+
+
 VALID_CATALOG_CONTENT = b"""
 schema_version: 1
 

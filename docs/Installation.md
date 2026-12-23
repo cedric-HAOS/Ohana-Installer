@@ -56,6 +56,8 @@ curl --fail --location --remote-name \
   https://github.com/cedric-HAOS/Ohana-Installer/releases/download/v1.16.0/ohana_installer-1.16.0.tar.gz
 curl --fail --location --remote-name \
   https://github.com/cedric-HAOS/Ohana-Installer/releases/download/v1.16.0/SHA256SUMS
+curl --fail --location --remote-name \
+  https://github.com/cedric-HAOS/Ohana-Installer/releases/download/v1.16.0/SHA256SUMS.sig
 ```
 
 ## 4. Vérifier les artefacts
@@ -64,8 +66,24 @@ curl --fail --location --remote-name \
 sha256sum --check SHA256SUMS
 ```
 
-Les deux lignes doivent se terminer par `OK`. Ne pas poursuivre si une somme ne
-correspond pas.
+Les deux lignes doivent se terminer par `OK`. Vérifier ensuite que cette liste est bien
+signée. Afficher la clé publique **sur le PC de développement**, jamais depuis la page
+de la release :
+
+```powershell
+& .\Ohana-Agent\.venv\Scripts\python.exe .\Ohana-Platform\scripts\release_signature.py show
+```
+
+Copier la ligne affichée (`ohana-release ssh-ed25519 …`) dans un fichier `signers` sur
+INFRA-01, puis :
+
+```bash
+ssh-keygen -Y verify -f signers -I ohana-release \
+  -n cedric-HAOS/Ohana-Installer@v1.16.0 -s SHA256SUMS.sig < SHA256SUMS
+```
+
+La réponse doit commencer par `Good`. Ne pas poursuivre sinon. Les versions jusqu'à la
+1.21.0 n'ont pas de signature. Ensuite, `ohana` vérifie lui-même chaque téléchargement.
 
 ## 5. Installer Ohana-Installer dans un environnement isolé
 
@@ -124,7 +142,7 @@ L'installateur :
 1. vérifie Linux, systemd, Python, pip, les privilèges et l'accès à GitHub ;
 2. télécharge le catalogue publié par la dernière release d’Ohana-Platform ;
 3. sélectionne la composition recommandée ou celle demandée explicitement ;
-4. vérifie cryptographiquement le catalogue, le manifeste et tous les téléchargements ;
+4. vérifie la signature et l'empreinte du catalogue, du manifeste et de tous les téléchargements ;
 5. affiche les versions d'Ohana-Agent et d'Ohana-Vision ;
 6. télécharge les configurations Agent, dont DNS, NTP, MQTT, présence réseau
    et DHCP ;

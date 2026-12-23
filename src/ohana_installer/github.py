@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Iterable, Mapping
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +23,13 @@ from ohana_installer.manifest import (
     PlatformReleaseCatalog,
     load_manifest,
     load_release_catalog,
+)
+from ohana_installer.release_keys import RELEASE_KEYS
+from ohana_installer.release_signature import (
+    SIGNATURE_FILENAME,
+    SUMS_FILENAME,
+    SignatureError,
+    signed_sums,
 )
 
 DEFAULT_PLATFORM_REPOSITORY = "cedric-HAOS/Ohana-Platform"
@@ -269,6 +276,51 @@ def _parse_release(
     )
 
 
+def _require_signature(release: GitHubRelease, *, timeout: float) -> GitHubRelease:
+    """Remplacer les empreintes données par GitHub par celles que la clé Ohana a signées.
+
+    Un fichier absent de la liste signée est écarté : il ne pourra pas être téléchargé.
+    """
+
+    context = f"{release.repository}@{release.tag_name}"
+
+    if SIGNATURE_FILENAME not in {asset.name for asset in release.assets}:
+        raise DownloadError(
+            f"La release {context} n'est pas signée. Si elle est antérieure aux signatures, "
+            "signez-la depuis le PC de développement avec "
+            "Ohana-Platform/scripts/release_signature.py sign."
+        )
+
+    sums, signature = (
+        _read_response(
+            find_release_asset(release, filename).download_url,
+            accept="application/octet-stream",
+            timeout=timeout,
+        )
+        for filename in (SUMS_FILENAME, SIGNATURE_FILENAME)
+    )
+
+    try:
+        digests = signed_sums(
+            sums,
+            signature,
+            repository=release.repository,
+            release_tag=release.tag_name,
+            keys=RELEASE_KEYS,
+        )
+    except SignatureError as error:
+        raise DownloadError(f"Release {context} refusée : {error}") from error
+
+    return replace(
+        release,
+        assets=tuple(
+            replace(asset, sha256=digests[asset.name])
+            for asset in release.assets
+            if asset.name in digests
+        ),
+    )
+
+
 def discover_latest_release(
     repository: str,
     *,
@@ -280,7 +332,7 @@ def discover_latest_release(
         build_latest_release_api_url(repository),
         timeout=timeout,
     )
-    return _parse_release(payload, repository=repository)
+    return _require_signature(_parse_release(payload, repository=repository), timeout=timeout)
 
 
 def get_release_by_tag(
@@ -303,7 +355,7 @@ def get_release_by_tag(
             f"{release_tag} pour {repository}."
         )
 
-    return release
+    return _require_signature(release, timeout=timeout)
 
 
 def find_release_asset(
@@ -381,7 +433,7 @@ def download_release_asset(
     *,
     timeout: float = DEFAULT_TIMEOUT,
 ) -> Path:
-    """Télécharger un asset avec les garanties fournies par GitHub."""
+    """Télécharger un asset et vérifier son empreinte signée."""
 
     return download_file(
         asset.download_url,

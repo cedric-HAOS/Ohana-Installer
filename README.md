@@ -115,7 +115,7 @@ réalise automatiquement :
 * la vérification de l'environnement ;
 * la lecture du catalogue officiel publié par Ohana-Platform ;
 * le provisionnement des capacités système du profil INFRA-01 ;
-* la vérification SHA-256 et le téléchargement des releases officielles ;
+* le téléchargement des releases officielles et la vérification de leur signature ;
 * l'installation d'Ohana-Agent ;
 * l'installation d'Ohana-Vision ;
 * la génération des fichiers de configuration ;
@@ -344,7 +344,7 @@ ohana uninstall --yes
 
 Le manifeste Platform, les wheels et les fichiers de configuration sont téléchargés
 exclusivement depuis les assets des releases GitHub officielles. Chaque contenu est
-comparé au digest SHA-256 publié par GitHub, ainsi qu'à sa taille déclarée, avant
+comparé à l'empreinte SHA-256 signée par la clé Ohana, ainsi qu'à sa taille déclarée, avant
 d'être écrit sur disque. Un asset sans digest ou dont le contenu diffère est rejeté.
 Les erreurs HTTP GitHub transitoires sont retentées automatiquement trois fois.
 

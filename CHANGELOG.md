@@ -8,6 +8,7 @@ Le format s'inspire de **Keep a Changelog** et respecte le **Versioning Sémanti
 
 ## Non publié
 
+- Les releases doivent être signées par la clé Ohana (`SHA256SUMS.sig`, vérifiée avec `ssh-keygen`). L'empreinte donnée par GitHub ne révélait pas une release remplacée depuis un compte piraté. Une release non signée, modifiée, ou signée pour un autre dépôt ou une autre version est refusée, à l'installation comme à la mise à jour. Les compositions antérieures sont à signer avant de pouvoir être réinstallées.
 - `ohana-vision.service` est isolé du reste du système : il n'écrit que dans `/var/lib/ohana-vision`, ne voit ni les dossiers personnels ni les périphériques et ne peut obtenir aucun privilège. L'unité est remplacée au prochain `ohana update` qui met Vision à jour. Celle de l'Agent ne change pas : son assistant réseau, lancé par `sudo`, hériterait de ces restrictions.
 - Nouvelle commande `sudo ohana vision-access` : définit le mot de passe de Vision, crée son certificat avec une autorité locale dédiée, active HTTPS et revient à l'accès précédent si Vision ne répond pas. Relancée, elle ne change que le mot de passe. `ohana update` n'active rien de lui-même.
 - `ohana update` renouvelle le certificat de Vision quand il lui reste moins de 60 jours, sans changer l'autorité installée sur les appareils. Le contrôle après redémarrage vérifie aussi l'écoute HTTPS.
