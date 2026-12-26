@@ -61,11 +61,11 @@ def test_load_release_catalog_reads_repository_catalog() -> None:
     repository_root = Path(__file__).resolve().parents[1]
     catalog = load_release_catalog(repository_root / "config" / "release-catalog.yaml")
 
-    assert catalog.platform_version == "1.0.171"
-    assert catalog.default_platform_version == "1.0.171"
-    assert catalog.releases[0].agent_version == "1.64.1"
+    assert catalog.platform_version == "1.0.172"
+    assert catalog.default_platform_version == "1.0.172"
+    assert catalog.releases[0].agent_version == "1.65.0"
     assert catalog.releases[0].vision_version == "1.52.0"
-    assert catalog.releases[0].shizune_version == "0.7.2"
+    assert catalog.releases[0].shizune_version == "0.7.3"
     assert catalog.releases[-1].platform_version == "1.0.13"
 
 
